@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숙소 예약 · 사과마을</title>
+<style>
+  /* 리멤버 디자인(remember.md)은 나중에 적용한다. 그때 바꿀 값은 여기에 모아 둔다. */
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --text: #1f1f1f;
+    --muted: #6b6b6b;
+    --line: #dddddd;
+    --primary: #1f1f1f;
+    --on-primary: #ffffff;
+    --soft: #f2f2f2;
+    --error: #c62828;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  [hidden] { display: none !important; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 8px 0 4px; font-size: 1.6rem; }
+  h2 { margin: 0 0 12px; font-size: 1.15rem; }
+  a { color: var(--muted); }
+  .muted { color: var(--muted); font-size: 0.875rem; }
+
+  /* 사진: 옆으로 넘겨 본다 */
+  .photos {
+    display: flex;
+    gap: 8px;
+    margin: 16px 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .photos img {
+    flex: 0 0 88%;
+    width: 88%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: var(--radius);
+    scroll-snap-align: start;
+  }
+
+  .tabs { display: flex; gap: 8px; margin: 24px 0 12px; }
+  .tabs button { flex: 1; background: var(--soft); color: var(--text); }
+  .tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.9rem; }
+  input, select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dates > div { min-width: 0; }
+  button {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--on-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.secondary { background: var(--soft); color: var(--text); }
+  button.wide { width: 100%; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .message { min-height: 1.5em; margin: 8px 0 0; }
+  .message.error { color: var(--error); }
+  .code { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 12px 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #booked { margin: 0 0 12px; padding: 12px; background: var(--soft); border-radius: var(--radius); }
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html">← 사과마을</a>
+  <h1>숙소 예약</h1>
+  <p class="muted">바다가 보이는 펜션이에요. 마당이 있어 강아지와 함께 묵을 수 있어요. 회원가입과 결제 없이 예약합니다.</p>
+
+  <div class="photos">
+    <img src="images/stay-4.jpg" alt="노을빛 해안의 펜션">
+    <img src="images/stay-1.jpg" alt="바닷가 펜션 마당의 강아지들" loading="lazy">
+    <img src="images/stay-3.jpg" alt="바다가 보이는 침실" loading="lazy">
+    <img src="images/stay-2.jpg" alt="바다 앞 티타임 자리" loading="lazy">
+    <img src="images/stay-5.jpg" alt="펜션 앞을 달리는 두 강아지" loading="lazy">
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-book" aria-selected="true">예약하기</button>
+    <button type="button" role="tab" id="tab-find" aria-selected="false">예약 확인·취소</button>
+  </div>
+
+  <section id="panel-book">
+    <form id="book" class="card">
+      <div class="dates">
+        <div>
+          <label for="check_in">입실일</label>
+          <input type="date" id="check_in" required>
+        </div>
+        <div>
+          <label for="check_out">퇴실일</label>
+          <input type="date" id="check_out" required>
+        </div>
+      </div>
+      <p id="booked" class="muted">예약된 날짜를 불러오는 중…</p>
+
+      <label for="guests">인원</label>
+      <select id="guests"></select>
+
+      <label for="name">이름</label>
+      <input id="name" maxlength="30" autocomplete="name" required>
+
+      <label for="phone">연락처</label>
+      <input type="tel" id="phone" maxlength="13" placeholder="010-0000-0000" autocomplete="tel" required>
+
+      <button id="book-submit" class="wide">예약하기</button>
+      <p id="book-message" class="message muted" role="status"></p>
+      <p class="muted">이름과 연락처는 예약 확인과 관리에만 사용합니다.</p>
+    </form>
+
+    <div id="done" class="card" hidden></div>
+  </section>
+
+  <section id="panel-find" hidden>
+    <form id="find" class="card">
+      <label for="find-code">예약번호</label>
+      <input id="find-code" maxlength="12" placeholder="ABCD-2345" autocapitalize="characters" autocomplete="off" required>
+
+      <label for="find-phone">연락처</label>
+      <input type="tel" id="find-phone" maxlength="13" placeholder="010-0000-0000" autocomplete="tel" required>
+
+      <button id="find-submit" class="wide">확인하기</button>
+      <p id="find-message" class="message muted" role="status"></p>
+    </form>
+
+    <div id="result" class="card" hidden></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const API = 'api/reserve.php';
+  const $ = (selector) => document.querySelector(selector);
+  const checkIn = $('#check_in'), checkOut = $('#check_out');
+  let info = { booked: [] };
+
+  // 손님이 쓴 값은 textContent 로만 넣는다
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function show(target, message, isError = false) {
+    target.textContent = message;
+    target.classList.toggle('error', isError);
+  }
+
+  async function request(data) {
+    const options = data && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    };
+    const response = await fetch(API, options);
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body) throw new Error(body?.error || '서버에 연결할 수 없습니다.');
+    return body;
+  }
+
+  const addDays = (date, days) => {
+    const d = new Date(date + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const korean = (date) => new Date(date + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+  const overlaps = () => info.booked.find((b) => checkIn.value < b.check_out && checkOut.value > b.check_in);
+
+  function checkDates() {
+    if (checkIn.value) {
+      checkOut.min = addDays(checkIn.value, 1);
+      if (info.max_nights) checkOut.max = addDays(checkIn.value, info.max_nights);
+      if (checkOut.value && checkOut.value <= checkIn.value) checkOut.value = '';
+    }
+    const clash = checkIn.value && checkOut.value && overlaps();
+    show($('#book-message'), clash ? '고른 날짜에 이미 예약이 있어요.' : '', Boolean(clash));
+  }
+
+  async function load() {
+    try {
+      info = await request();
+    } catch (error) {
+      $('#booked').textContent = '예약된 날짜를 불러오지 못했습니다.';
+      return;
+    }
+    checkIn.min = info.today;
+    checkIn.max = info.last_check_in;
+    checkOut.min = addDays(info.today, 1);
+    if (!$('#guests').options.length) {
+      for (let n = 1; n <= info.max_guests; n++) $('#guests').add(new Option(n + '명', n));
+      $('#guests').value = '2';
+    }
+    $('#booked').textContent = info.booked.length
+      ? '이미 예약된 날: ' + info.booked.map((b) => `${korean(b.check_in)} ~ ${korean(b.check_out)}`).join(', ') + ' (퇴실일에는 입실할 수 있어요)'
+      : '아직 예약된 날이 없어요.';
+  }
+
+  function details(reservation) {
+    const list = el('dl');
+    const rows = [
+      ['입실', korean(reservation.check_in)],
+      ['퇴실', `${korean(reservation.check_out)} (${reservation.nights}박)`],
+      ['인원', `${reservation.guests}명`],
+      ['이름', reservation.name],
+    ];
+    for (const [term, value] of rows) list.append(el('dt', term), el('dd', value));
+    return list;
+  }
+
+  function showDone(reservation) {
+    const box = $('#done');
+    const copy = el('button', '예약번호 복사', 'secondary');
+    copy.type = 'button';
+    copy.onclick = () => navigator.clipboard.writeText(reservation.code)
+      .then(() => { copy.textContent = '복사했어요'; })
+      .catch(() => { copy.textContent = '직접 적어 두세요'; });
+    const again = el('button', '다른 날짜 예약', 'secondary');
+    again.type = 'button';
+    again.onclick = () => { box.hidden = true; $('#book').hidden = false; };
+    const actions = el('div', undefined, 'actions');
+    actions.append(copy, again);
+    box.replaceChildren(
+      el('h2', '예약되었습니다'),
+      el('div', '예약번호', 'muted'),
+      el('div', reservation.code, 'code'),
+      el('p', '확인·취소할 때 필요하니 꼭 저장해 두세요.', 'muted'),
+      details(reservation),
+      actions,
+    );
+    $('#book').hidden = true;
+    box.hidden = false;
+    box.scrollIntoView({ block: 'nearest' });
+  }
+
+  // 취소는 되돌릴 수 없으므로 한 번 더 묻는다
+  function showResult(reservation, phone) {
+    const box = $('#result');
+    const title = reservation.status === 'canceled' ? '취소된 예약입니다' : '예약이 확인되었습니다';
+    box.replaceChildren(el('h2', title), el('div', reservation.code, 'code'), details(reservation));
+    if (reservation.cancelable) {
+      const actions = el('div', undefined, 'actions');
+      const cancel = el('button', '예약 취소', 'secondary');
+      cancel.type = 'button';
+      cancel.onclick = () => {
+        const yes = el('button', '네, 취소합니다');
+        const no = el('button', '아니요', 'secondary');
+        yes.type = no.type = 'button';
+        no.onclick = () => showResult(reservation, phone);
+        yes.onclick = async () => {
+          yes.disabled = no.disabled = true;
+          try {
+            const body = await request({ action: 'cancel', code: reservation.code, phone });
+            showResult(body.reservation, phone);
+            show($('#find-message'), '예약을 취소했습니다.');
+            load();
+          } catch (error) {
+            showResult(reservation, phone);
+            show($('#find-message'), error.message, true);
+          }
+        };
+        actions.replaceChildren(el('span', '정말 취소할까요?'), yes, no);
+      };
+      actions.append(cancel);
+      box.append(actions);
+    }
+    box.hidden = false;
+  }
+
+  function selectTab(find) {
+    $('#tab-book').setAttribute('aria-selected', String(!find));
+    $('#tab-find').setAttribute('aria-selected', String(find));
+    $('#panel-book').hidden = find;
+    $('#panel-find').hidden = !find;
+  }
+  $('#tab-book').onclick = () => selectTab(false);
+  $('#tab-find').onclick = () => selectTab(true);
+
+  checkIn.addEventListener('change', checkDates);
+  checkOut.addEventListener('change', checkDates);
+
+  $('#book').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('#book-submit');
+    button.disabled = true;
+    show($('#book-message'), '예약하는 중…');
+    try {
+      const { reservation } = await request({
+        action: 'create',
+        check_in: checkIn.value,
+        check_out: checkOut.value,
+        guests: $('#guests').value,
+        name: $('#name').value,
+        phone: $('#phone').value,
+      });
+      $('#book').reset();
+      $('#guests').value = '2';
+      show($('#book-message'), '');
+      showDone(reservation);
+    } catch (error) {
+      show($('#book-message'), error.message, true); // 입력한 값은 그대로 둔다
+    } finally {
+      button.disabled = false;
+      load(); // 그사이 예약된 날짜를 다시 받는다
+    }
+  });
+
+  $('#find').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('#find-submit');
+    const phone = $('#find-phone').value;
+    button.disabled = true;
+    $('#result').hidden = true;
+    show($('#find-message'), '확인하는 중…');
+    try {
+      const { reservation } = await request({ action: 'lookup', code: $('#find-code').value, phone });
+      show($('#find-message'), '');
+      showResult(reservation, phone);
+    } catch (error) {
+      show($('#find-message'), error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
