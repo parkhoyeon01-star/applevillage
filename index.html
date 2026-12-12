@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>사과마을</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
 <style>
+  /* 첫 화면 글씨: 부드러운 명조(고운바탕). 불러오지 못하면 기기의 명조를 쓴다 */
+  :root { --serif: "Gowun Batang", "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif; }
+
   body { margin: 0; background: #181918; }
 
   /* 화면은 고정해 두고, 한 화면만큼 더 스크롤하는 동안 확대/축소한다 */
@@ -38,7 +44,7 @@
     left: calc(50cqw - var(--w) / 2);
     top: calc(50cqh - var(--w) / 3);
   }
-  .scene > * {
+  .scene > *, .far > *, .village > * {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -52,7 +58,7 @@
 
   /* 하늘과 마을의 경계: 오려낸 테두리 대신 원본 사진의 능선을 덮고, 위쪽은 흐리게 풀어 하늘에 섞는다.
      마스크는 02 레이어의 능선을 따라 위로 68px, 아래로 50px (원본 1536×340 기준) */
-  .scene > .horizon {
+  .village > .horizon {
     bottom: auto;
     height: 33.203125%; /* 340 / 1024 */
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1536' height='340' viewBox='0 0 1536 340' preserveAspectRatio='none'%3E%3Cfilter id='b' x='-20%25' y='-60%25' width='140%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='26'/%3E%3C/filter%3E%3Cpolygon filter='url(%23b)' points='-120,154 0,154 64,152 128,150 192,148 256,146 320,144 384,141 448,137 512,131 576,125 640,115 704,103 768,97 832,92 896,87 960,70 1024,52 1088,47 1152,50 1216,70 1280,86 1344,97 1408,106 1472,112 1536,118 1656,118 1656,236 1536,236 1472,230 1408,224 1344,215 1280,204 1216,188 1152,168 1088,165 1024,170 960,188 896,205 832,210 768,215 704,221 640,233 576,243 512,249 448,255 384,259 320,262 256,264 192,266 128,268 64,270 0,272 -120,272'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
@@ -71,34 +77,109 @@
     to   { filter: brightness(1.22); }
   }
 
+  /* 처음 나타날 때: 하늘은 살짝 내려오고 마을은 살짝 올라오며 자리를 잡는다.
+     이미지를 다 받은 뒤에 시작한다 (.ready) */
+  .camera { opacity: 0; transition: opacity 1.2s ease; }
+  .ready .camera { opacity: 1; }
+  .village { transform-origin: 38% 45%; scale: 1.02; } /* 집 기준. 2% 여유는 커서 움직임의 빈틈 방지 */
+  .ready .village { animation: rise 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .ready .sky {
+    animation: settle 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+               drift 40s ease-in-out infinite alternate;
+  }
+  @keyframes rise {
+    from { translate: 0 1.5%; scale: 1.05; }
+    to   { translate: 0 0; scale: 1.02; }
+  }
+  @keyframes settle {
+    from { translate: 0 -1.5%; }
+    to   { translate: 0 0; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .camera { opacity: 1; transition: none; }
+    .ready .village, .ready .sky { animation: none; }
     .sky, .window { animation: none; }
     .stage { height: auto; }
   }
 
-  .sr-only {
+  /* 메뉴: 카메라 밖에 두어 확대나 커서 효과와 함께 움직이지 않게 한다 */
+  .menu {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    top: 16px;
+    right: 16px;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+  }
+  .menu a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1f1f1f;
+    font: 700 16px/1.2 var(--serif);
+    text-decoration: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  }
+  .menu a:hover { background: #fff; }
+  .menu a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+  /* 이름과 소개: 집을 가리지 않게 아래쪽에 두고, 글자가 잘 보이도록 뒤를 어둡게 푼다 */
+  .intro {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    padding: 96px clamp(20px, 4vw, 56px) calc(28px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+    color: #fff;
+    font-family: var(--serif);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    word-break: keep-all;
+  }
+  .intro h1 {
+    margin: 0 0 8px;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    line-height: 1.2;
+  }
+  .intro p {
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.2rem);
+    line-height: 1.7;
   }
 </style>
 </head>
 <body>
 <main class="stage">
   <div class="hero">
-    <h1 class="sr-only">사과마을</h1>
+    <div class="intro">
+      <h1>사과마을</h1>
+      <p>
+        노을이 머무는 바닷가의 작은 마을이에요.<br>
+        돌담 너머 파도 소리가 들리는 펜션에서<br>
+        강아지와 함께 느긋한 하루를 보내 보세요.
+      </p>
+    </div>
+    <nav class="menu" aria-label="주요 메뉴">
+      <a href="guestbook.html">방명록</a>
+      <a href="reserve.html">숙소 예약</a>
+    </nav>
     <div class="camera">
       <div class="scene" role="img" aria-label="노을 지는 바닷가 마을과 불 켜진 돌담집">
-        <img class="sky" src="첫화면-layers/01-sky.webp" alt="">
-        <img src="첫화면-layers/02-land.webp" alt="">
-        <img class="horizon" src="첫화면-layers/02b-horizon.jpg" alt="">
-        <img class="water" src="첫화면-layers/03-water.webp" alt="">
-        <canvas class="ripple" width="1536" height="1024"></canvas>
-        <img class="window" src="첫화면-layers/04-window.webp" alt="">
-        <canvas class="lens" width="1536" height="1024"></canvas>
+        <div class="far">
+          <img class="sky" src="첫화면-layers/01-sky.webp" alt="">
+        </div>
+        <div class="village">
+          <img src="첫화면-layers/02-land.webp" alt="">
+          <img class="horizon" src="첫화면-layers/02b-horizon.jpg" alt="">
+          <img class="water" src="첫화면-layers/03-water.webp" alt="">
+          <canvas class="ripple" width="1536" height="1024"></canvas>
+          <img class="window" src="첫화면-layers/04-window.webp" alt="">
+        </div>
       </div>
     </div>
   </div>
@@ -158,131 +239,61 @@
   reset();
 })();
 
-// 커서 주변만 살짝 부풀고, 마우스가 움직이는 쪽으로 일렁인다.
-// 커서 둘레의 레이어를 한 장으로 합친 뒤 작은 칸으로 나눠 조금씩 밀어 그린다.
+// 레이어 이미지를 모두 받으면 등장 움직임을 시작한다. 오래 걸려도 3초 뒤에는 보여 준다.
 (() => {
-  const scene = document.querySelector('.scene');
-  const canvas = document.querySelector('.lens');
-  const ctx = canvas.getContext('2d');
-  const sky = scene.querySelector('.sky');
-  const horizon = scene.querySelector('.horizon');
-  const water = scene.querySelector('.water');
-  const ripple = scene.querySelector('.ripple');
-  const lights = scene.querySelector('.window');
-  const land = sky.nextElementSibling;
+  const hero = document.querySelector('.hero');
+  const images = [...hero.querySelectorAll('.scene img')];
+  const show = () => hero.classList.add('ready');
+  Promise.all(images.map((img) => img.decode())).then(show, show);
+  setTimeout(show, 3000);
+})();
+
+// 마우스를 올리면 레이어가 깊이에 따라 조금씩 다르게 움직인다.
+// 마을은 커서 반대쪽으로, 먼 하늘은 커서 쪽으로, 앞바다는 마을보다 조금 더 움직인다.
+(() => {
+  const far = document.querySelector('.far');
+  const village = document.querySelector('.village');
+  const front = [...village.querySelectorAll('.water, .ripple')];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const { width: W, height: H } = canvas;
-  const RADIUS = 170;   // 효과 반경(화면 px)
-  const BULGE = 0.08;   // 부푸는 정도
-  const SWAY = 18;      // 최대 일렁임(화면 px)
-  const CELL = 8;       // 칸 크기(원본 px)
-  const patch = document.createElement('canvas');
-  const pc = patch.getContext('2d');
-  const mouse = { x: 0, y: 0 }, smooth = { x: 0, y: 0 };
-  let inside = false, strength = 0, frame = 0, last = 0, horizonCut, drawn;
+  const goal = { x: 0, y: 0 }, now = { x: 0, y: 0 }; // 화면 가운데가 0, 가장자리가 ±1
+  let frame = 0, last = 0;
 
-  // CSS 마스크를 입힌 능선 조각을 미리 한 장 만들어 둔다
-  async function cutHorizon() {
-    const style = getComputedStyle(horizon);
-    const mask = new Image();
-    mask.src = (style.maskImage || style.webkitMaskImage).slice(5, -2).replace(/\\"/g, '"');
-    await Promise.all([mask.decode(), horizon.decode()]);
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = horizon.naturalHeight;
-    const g = c.getContext('2d');
-    g.drawImage(horizon, 0, 0);
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(mask, 0, 0, c.width, c.height);
-    return c;
+  function render() {
+    const w = village.offsetWidth, h = village.offsetHeight;
+    village.style.transform = `translate3d(${-now.x * Math.min(10, w * 0.007)}px, ${-now.y * Math.min(7, h * 0.007)}px, 0)`;
+    far.style.transform = `translate3d(${now.x * Math.min(6, w * 0.006)}px, ${now.y * Math.min(4, h * 0.004)}px, 0)`;
+    for (const layer of front) layer.style.translate = `${-now.x * 3}px ${-now.y * 2}px`;
   }
 
-  // 지금 화면에 보이는 상태 그대로 (하늘 이동, 잔물결, 창문 밝기 포함) 합친다
-  function composite(left, top, size) {
-    if (patch.width !== size) patch.width = patch.height = size;
-    pc.setTransform(1, 0, 0, 1, 0, 0);
-    pc.clearRect(0, 0, size, size);
-    pc.setTransform(1, 0, 0, 1, -left, -top);
-    const m = new DOMMatrix(getComputedStyle(sky).transform);
-    pc.save();
-    pc.translate(W / 2 + m.e * W / scene.offsetWidth, H / 2);
-    pc.scale(m.a, m.d);
-    pc.drawImage(sky, -W / 2, -H / 2, W, H);
-    pc.restore();
-    pc.drawImage(land, 0, 0, W, H);
-    pc.drawImage(horizonCut, 0, 0);
-    pc.drawImage(water, 0, 0, W, H);
-    pc.drawImage(ripple, 0, 0);
-    pc.drawImage(lights, 0, 0, W, H);
-    const glow = parseFloat((getComputedStyle(lights).filter.match(/brightness\(([\d.]+)/) || [])[1] || 1) - 1;
-    if (glow > 0) {
-      pc.globalCompositeOperation = 'lighter';
-      pc.globalAlpha = glow;
-      pc.drawImage(lights, 0, 0, W, H);
-      pc.globalAlpha = 1;
-      pc.globalCompositeOperation = 'source-over';
-    }
-  }
-
-  function draw(time) {
-    const dt = Math.min(Math.max(time - last, 0), 50);
+  function step(time) {
+    const k = 1 - Math.exp(-Math.min(Math.max(time - last, 0), 50) / 350); // 천천히 따라간다
     last = time;
-    const follow = 1 - Math.exp(-dt / 120);
-    smooth.x += (mouse.x - smooth.x) * follow;
-    smooth.y += (mouse.y - smooth.y) * follow;
-    strength += ((inside ? 1 : 0) - strength) * (1 - Math.exp(-dt / 200));
-    if (drawn) ctx.clearRect(...drawn);
-    drawn = null;
-    if (!inside && strength < 0.01) {
-      strength = 0;
-      frame = 0;
-      return;
-    }
-    frame = requestAnimationFrame(draw);
-
-    const box = scene.getBoundingClientRect();
-    const unit = W / box.width; // 화면 1px = 원본 몇 px
-    const cx = (smooth.x - box.left) * unit;
-    const cy = (smooth.y - box.top) * unit;
-    const R = RADIUS * unit;
-    const sway = (lag) => Math.max(-SWAY, Math.min(SWAY, lag * 0.25)) * unit;
-    const sx = sway(mouse.x - smooth.x);
-    const sy = sway(mouse.y - smooth.y);
-    const reach = Math.ceil(R * (1 + BULGE) + SWAY * unit + CELL * 2);
-    const left = Math.floor(cx) - reach, top = Math.floor(cy) - reach;
-    composite(left, top, reach * 2);
-
-    for (let y = Math.floor((cy - R) / CELL) * CELL; y < cy + R; y += CELL) {
-      for (let x = Math.floor((cx - R) / CELL) * CELL; x < cx + R; x += CELL) {
-        const dx = x + CELL / 2 - cx, dy = y + CELL / 2 - cy;
-        const t = (dx * dx + dy * dy) / (R * R);
-        if (t >= 1) continue;
-        const f = (1 - t) * (1 - t) * strength; // 가장자리로 갈수록 0
-        const ox = f * (BULGE * dx + sx), oy = f * (BULGE * dy + sy);
-        ctx.drawImage(patch, x - left - ox, y - top - oy, CELL + 1, CELL + 1, x, y, CELL + 1, CELL + 1);
-      }
-    }
-    drawn = [cx - R - CELL * 2, cy - R - CELL * 2, (R + CELL * 2) * 2, (R + CELL * 2) * 2];
+    now.x += (goal.x - now.x) * k;
+    now.y += (goal.y - now.y) * k;
+    const moving = Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y) > 0.002;
+    if (!moving) Object.assign(now, goal);
+    render();
+    frame = moving ? requestAnimationFrame(step) : 0;
   }
 
-  function start() {
+  function move(x, y) {
+    if (reduce.matches) return;
+    goal.x = x;
+    goal.y = y;
     if (frame) return;
     last = performance.now();
-    frame = requestAnimationFrame(draw);
+    frame = requestAnimationFrame(step);
   }
 
-  Promise.all([cutHorizon(), ...[sky, land, water, lights].map((img) => img.decode())]).then(([cut]) => {
-    horizonCut = cut;
-    addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch' || reduce.matches) return;
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-      if (!inside && !strength) Object.assign(smooth, mouse);
-      inside = true;
-      start();
-    });
-    document.documentElement.addEventListener('pointerleave', () => { inside = false; });
-    reduce.addEventListener('change', () => { inside = false; });
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch') move((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+  });
+  document.documentElement.addEventListener('pointerleave', () => move(0, 0));
+  reduce.addEventListener('change', () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    now.x = now.y = goal.x = goal.y = 0;
+    render();
   });
 })();
 
