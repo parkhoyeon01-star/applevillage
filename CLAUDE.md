@@ -5,54 +5,72 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 작업 규칙
 
 - 사용자가 요청한 것만 한다. 요청하지 않은 파일 생성, 구현, 커밋, 푸시를 하지 않는다.
-- 사용자에게는 한국어로 답한다.
+- 사용자에게는 한국어로 답한다. 터미널이나 설정 파일을 다루는 일은 한 단계씩 쉽게 설명한다.
+- `.env`의 값(API 키, 관리자 비밀번호)은 출력하지 않는다. 확인이 필요하면 길이나 형식만 본다.
 
 ## 현재 상태
 
-'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 **첫 화면(`index.html`)만 구현되어 있고**, 방명록·예약·관리자 화면과 PHP·DB는 아직 없다. 리멤버 디자인도 적용 전이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
+'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 첫 화면, 방명록, 숙소 예약, 관리자 화면이 구현되어 있다. 리멤버 디자인 적용과 cafe24 배포는 아직이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
 
 ## 먼저 읽을 문서
 
-- `PRD.md`: 요구사항의 기준. `(제안)` 표시 항목과 '확인할 것'은 사용자가 확정하지 않은 내용이다.
+- `PRD.md`: 요구사항과 구현 상태의 기준. `(제안)`·`(임시값)`과 '확인할 것'은 사용자가 확정하지 않은 내용이다.
 - `remember.md`: 적용할 '리멤버' 디자인. 사용자가 적용을 요청할 때 쓴다.
 - `첫화면-layers/CLAUDE.md`: 첫 화면 레이어의 처음 지침. 지금 동작과 다른 부분은 `PRD.md` 5.0이 우선한다. 같은 폴더의 `index.html`은 레이어 확인용이며 홈페이지 코드가 아니다.
 
 ## 명령
 
-빌드·린트·테스트 도구는 없다. 2026-12-12 기준 이 컴퓨터에는 `php`와 `psql`이 설치되어 있지 않다.
+빌드 단계와 자동 테스트는 없다.
 
-정적 파일 미리보기 (PHP는 실행되지 않는다):
+로컬 서버 (PostgreSQL + PHP, 끝낼 때 Ctrl+C):
 
 ```bash
-python3 -m http.server 8000
+./dev/start.sh
 ```
+
+PHP 문법 검사:
+
+```bash
+/opt/homebrew/opt/php@8.2/bin/php -l api/reserve.php
+```
+
+- 주소는 `http://127.0.0.1:8000/`이다. `PORT=8001 ./dev/start.sh`로 바꿀 수 있다.
+- `start.sh`는 `.env`를 켤 때 한 번 읽는다. 값을 바꾸면 서버를 다시 켠다.
+- PHP와 PostgreSQL은 Homebrew로 설치했고 `PATH`에는 없다. PostgreSQL을 직접 켤 때는 `LC_ALL=en_US.UTF-8`이 필요하다.
+
+## 구조
+
+PHP + PostgreSQL. 프레임워크와 외부 라이브러리가 없고, 화면은 HTML 한 파일에 CSS와 스크립트를 담는다.
+
+- 화면마다 `api/`의 PHP가 하나씩 대응한다: `guestbook`, `reserve`, `admin`. 데이터베이스 접속과 OpenRouter 호출은 서버에서만 한다.
+- 공통 함수(DB 접속, JSON 응답, 입력 읽기, 방문자 구분)는 `lib/common.php`에 있다.
+- `db/schema.sql`은 필요한 표가 없을 때 API가 **파일 전체를** 실행한다. 그래서 모든 문장은 여러 번 실행해도 안전해야 한다. 이미 있는 표의 열을 바꾸는 것은 반영되지 않으므로 별도의 `ALTER` 문이 필요하다.
+- 예약 날짜 겹침은 PHP가 아니라 DB의 제외 제약(`reservations_no_overlap`)이 막는다.
+- POST는 `application/json`만 받는다(다른 사이트의 폼 전송 차단). 손님이 쓴 값은 화면에 `textContent`로만 넣는다.
+- 방명록은 글을 먼저 저장한 뒤 AI를 호출한다. AI가 실패해도 글은 남는다.
+- 관리자는 PHP 세션 쿠키로 확인한다.
 
 ## 첫 화면 구조 (`index.html`)
 
-외부 라이브러리 없이 한 파일에 CSS와 스크립트를 담았다.
-
-- `.stage`(화면 2개 높이) > `.hero`(sticky) > `.camera`(스크롤 확대) > `.scene`(3:2, cover) 순으로 감싼다. 레이어는 모두 `.scene` 안에서 정렬한다.
-- 레이어 순서: 하늘, 마을, 능선 덮개, 앞바다, 잔물결 canvas, 창문, 커서 효과 canvas
-- 커서 효과는 커서 주변의 레이어를 `composite()`에서 다시 합쳐 그린다. **레이어를 추가·변경하거나 CSS 효과를 걸면 `composite()`에도 반영해야** 커서 주변만 다르게 보이지 않는다.
-- 능선 덮개의 마스크는 CSS의 SVG data URI이며, 스크립트가 그 값을 읽어 같이 쓴다. 다각형은 `02-land.webp`의 능선을 따른 좌표다.
+- `.stage`(화면 2개 높이) > `.hero`(sticky) > `.camera`(스크롤 확대, 처음 나타날 때 페이드) > `.scene`(3:2, cover). 이름·소개(`.intro`)와 메뉴(`.menu`)는 `.camera` 밖에 있어 움직이지 않는다.
+- 레이어는 두 묶음이다. `.far`(하늘)와 `.village`(마을, 능선 덮개, 앞바다, 잔물결 canvas, 창문). `.village` 안의 레이어는 함께 움직여야 정렬이 유지된다.
+- 한 요소에 여러 움직임이 겹치므로 속성을 나눠 쓴다. 등장 애니메이션은 `translate`·`scale`, 마우스 움직임은 `.village`·`.far`의 `transform`이다. 하늘 이동은 `.sky`의 `transform`이다.
+- `.village`는 가장자리에 빈틈이 생기지 않도록 2% 크게 둔다. 마우스 이동 폭을 늘리면 이 여유도 확인한다.
+- 능선 덮개의 마스크는 CSS의 SVG data URI이며, 다각형은 `02-land.webp`의 능선을 따른 좌표다.
 - 파일을 직접 열어도 동작해야 하므로 canvas에서 `getImageData`를 쓰지 않는다 (`file://`에서는 오류가 난다).
 
-## 전체 구조 (계획)
+## 커밋
 
-PHP + PostgreSQL로 만들어 cafe24 AI space에 배포한다. 프레임워크나 빌드 단계는 요구사항에 없다.
+git 작성자가 설정되어 있지 않다. 사용자는 GitHub 비공개 주소를 골랐으므로 git 설정은 바꾸지 않고 커밋할 때만 지정한다.
 
-- 화면: 첫 화면, `guestbook.html`, `reserve.html`, `admin.html`
-- 서버: `api/` 안의 PHP 3개. 데이터베이스 접속과 OpenRouter 호출은 여기에서만 한다.
-- DB 표: `guestbook`, `reservations`, `settings`
-- AI 안내원 '사과'가 방명록 글에 답한다. 기본 모델과 대체 모델 목록은 `PRD.md` 10번에 있다.
-- 숙소는 한 곳이다(오션뷰, 강아지 동반 마당). 예약 화면에 숙소 선택이 없다.
-- 회원가입·방문자 로그인·결제는 없다. 예약 확인·취소는 예약번호와 연락처로 한다.
-- 비밀값은 환경변수에만 둔다: `OPENROUTER_API_KEY`, `admin_password`(소문자), `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+```bash
+git -c user.name="parkhoyeon01-star" -c user.email="parkhoyeon01-star@users.noreply.github.com" commit
+```
+
+## 배포 (cafe24 AI space, 아직 하지 않음)
+
+`PRD.md` 11번과 16번을 먼저 읽는다. 루트의 `composer.json`은 지우지 않는다. 없으면 정적 사이트로 인식되어 PHP가 실행되지 않는다.
 
 ## 디자인 적용 시
 
-`remember.md`는 색·서체·간격 토큰(상단 frontmatter)과 사용 원칙(`Do's and Don'ts`)으로 되어 있다. 무채색 바탕에 오렌지는 강조에만 쓰고 버튼 기본 채움은 검정이다. 가져올 것은 시각 언어뿐이며, 리멤버의 채용 서비스 문구나 흐름은 옮기지 않는다.
-
-## 자료
-
-`홍보용 이미지/`의 PNG는 장당 2~3MB이고 파일명에 한글과 공백이 있다. 원본은 그대로 두고, 웹에서는 영문 파일명의 축소본을 쓰는 것이 안전하다.
+`remember.md`는 색·서체·간격 토큰(상단 frontmatter)과 사용 원칙(`Do's and Don'ts`)으로 되어 있다. 무채색 바탕에 오렌지는 강조에만 쓰고 버튼 기본 채움은 검정이다. 가져올 것은 시각 언어뿐이며, 리멤버의 채용 서비스 문구나 흐름은 옮기지 않는다. 바꿀 색은 각 HTML의 `:root`에 있다.
