@@ -4,106 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숙소 예약 · 사과마을</title>
-<style>
-  /* 리멤버 디자인(remember.md)은 나중에 적용한다. 그때 바꿀 값은 여기에 모아 둔다. */
-  :root {
-    --bg: #fafafa;
-    --surface: #ffffff;
-    --text: #1f1f1f;
-    --muted: #6b6b6b;
-    --line: #dddddd;
-    --primary: #1f1f1f;
-    --on-primary: #ffffff;
-    --soft: #f2f2f2;
-    --error: #c62828;
-    --radius: 6px;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  }
-  [hidden] { display: none !important; }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { margin: 8px 0 4px; font-size: 1.6rem; }
-  h2 { margin: 0 0 12px; font-size: 1.15rem; }
-  a { color: var(--muted); }
-  .muted { color: var(--muted); font-size: 0.875rem; }
-
-  /* 사진: 옆으로 넘겨 본다 */
-  .photos {
-    display: flex;
-    gap: 8px;
-    margin: 16px 0;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-  }
-  .photos img {
-    flex: 0 0 88%;
-    width: 88%;
-    aspect-ratio: 3 / 2;
-    object-fit: cover;
-    border-radius: var(--radius);
-    scroll-snap-align: start;
-  }
-
-  .tabs { display: flex; gap: 8px; margin: 24px 0 12px; }
-  .tabs button { flex: 1; background: var(--soft); color: var(--text); }
-  .tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 16px;
-    margin-bottom: 12px;
-  }
-  label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.9rem; }
-  input, select {
-    width: 100%;
-    min-width: 0;
-    min-height: 44px;
-    margin-bottom: 12px;
-    padding: 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-  }
-  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dates > div { min-width: 0; }
-  button {
-    min-height: 44px;
-    padding: 0 20px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--primary);
-    color: var(--on-primary);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button.secondary { background: var(--soft); color: var(--text); }
-  button.wide { width: 100%; }
-  button:disabled { opacity: 0.5; cursor: default; }
-  .message { min-height: 1.5em; margin: 8px 0 0; }
-  .message.error { color: var(--error); }
-  .code { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 12px 0; }
-  dt { color: var(--muted); }
-  dd { margin: 0; overflow-wrap: anywhere; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  #booked { margin: 0 0 12px; padding: 12px; background: var(--soft); border-radius: var(--radius); }
-</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">사과마을</a>
+    <nav aria-label="주요 메뉴">
+      <a href="guestbook.html">방명록</a>
+      <a href="reserve.html" aria-current="page">숙소 예약</a>
+    </nav>
+  </div>
+</header>
 <main>
-  <a href="index.html">← 사과마을</a>
   <h1>숙소 예약</h1>
-  <p class="muted">바다가 보이는 펜션이에요. 마당이 있어 강아지와 함께 묵을 수 있어요. 회원가입과 결제 없이 예약합니다.</p>
+  <p class="lead">바다가 보이는 펜션이에요. 마당이 있어 강아지와 함께 묵을 수 있어요. 회원가입과 결제 없이 예약합니다.</p>
 
   <div class="photos">
     <img src="images/stay-4.jpg" alt="노을빛 해안의 펜션">
@@ -191,7 +107,9 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     };
-    const response = await fetch(API, options);
+    document.body.classList.add('loading');
+    const response = await fetch(API, options)
+      .finally(() => document.body.classList.remove('loading'));
     const body = await response.json().catch(() => null);
     if (!response.ok || !body) throw new Error(body?.error || '서버에 연결할 수 없습니다.');
     return body;

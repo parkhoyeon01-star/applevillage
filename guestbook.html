@@ -4,78 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>방명록 · 사과마을</title>
-<style>
-  /* 리멤버 디자인(remember.md)은 나중에 적용한다. 그때 바꿀 값은 여기에 모아 둔다. */
-  :root {
-    --bg: #fafafa;
-    --surface: #ffffff;
-    --text: #1f1f1f;
-    --muted: #6b6b6b;
-    --line: #dddddd;
-    --primary: #1f1f1f;
-    --on-primary: #ffffff;
-    --reply-bg: #f2f2f2;
-    --error: #c62828;
-    --radius: 6px;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  }
-  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { margin: 8px 0 4px; font-size: 1.6rem; }
-  a { color: var(--muted); }
-  .muted { color: var(--muted); font-size: 0.875rem; }
-
-  form, .entry {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 16px;
-  }
-  form { margin: 20px 0 24px; }
-  label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.9rem; }
-  input, textarea {
-    width: 100%;
-    margin-bottom: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit; /* 16px 이상이어야 휴대폰에서 입력할 때 화면이 확대되지 않는다 */
-  }
-  textarea { min-height: 110px; resize: vertical; margin-bottom: 4px; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  button {
-    min-height: 44px;
-    padding: 0 20px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--primary);
-    color: var(--on-primary);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:disabled { opacity: 0.5; cursor: default; }
-  #status { min-height: 1.5em; margin: 8px 0 0; }
-  #status.error { color: var(--error); }
-
-  ul { list-style: none; margin: 0; padding: 0; }
-  .entry { margin-bottom: 12px; }
-  .entry p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .reply { margin-top: 12px; padding: 12px; background: var(--reply-bg); border-radius: var(--radius); }
-</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">사과마을</a>
+    <nav aria-label="주요 메뉴">
+      <a href="guestbook.html" aria-current="page">방명록</a>
+      <a href="reserve.html">숙소 예약</a>
+    </nav>
+  </div>
+</header>
 <main>
-  <a href="index.html">← 사과마을</a>
   <h1>방명록</h1>
-  <p class="muted">글을 남기면 AI 안내원 '사과'가 답글을 달아 드려요.</p>
+  <p class="lead">글을 남기면 AI 안내원 '사과'가 답글을 달아 드려요.</p>
 
   <form id="form">
     <label for="nickname">별명</label>
@@ -93,7 +37,7 @@
   </form>
 
   <p id="empty" class="muted">불러오는 중…</p>
-  <ul id="list"></ul>
+  <ul id="list" class="entries"></ul>
 </main>
 
 <script>
@@ -136,7 +80,9 @@
   }
 
   async function request(options) {
-    const response = await fetch(API, options);
+    document.body.classList.add('loading');
+    const response = await fetch(API, options)
+      .finally(() => document.body.classList.remove('loading'));
     const body = await response.json().catch(() => null);
     if (!response.ok || !body) throw new Error(body?.error || '서버에 연결할 수 없습니다.');
     return body;

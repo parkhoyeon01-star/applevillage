@@ -1,0 +1,217 @@
+/* 방명록·예약·관리자 화면 공통 스타일.
+   remember.md 의 '리멤버' 디자인: 무채색 바탕에 오렌지는 점(hover, 현재 위치, 진행 표시)으로만 쓰고,
+   주 버튼은 검정(어두운 화면에서는 흰색)이다. 첫 화면(index.html)은 쓰지 않는다. */
+
+:root {
+  --bg: #fafafa;            /* bg200 */
+  --surface: #ffffff;       /* bg100 */
+  --input: #f2f2f2;         /* bg300 */
+  --text: #000000;          /* contents000 */
+  --heading: #424242;       /* contents100 */
+  --meta: #808080;          /* contents150 */
+  --divider: #d4d4d4;
+  --divider-lite: #ebebeb;
+  --primary: #000000;
+  --on-primary: #ffffff;
+  --accent: #ff6a0d;        /* secondary100: 어두운 화면에서도 같다 */
+  --ai: #8133ff;
+  --ai-bg: #f9f5ff;
+  --ok: #239e7b;
+  --ok-bg: #d9fcf2;
+  --error: #ed4e4e;
+  --error-bg: #fff5f5;
+  --radius-sm: 4px;         /* 입력칸 */
+  --radius-md: 6px;         /* 버튼·카드 */
+  --radius-pill: 30px;      /* 탭 */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1a1a1a;
+    --input: #000000;
+    --text: #ffffff;
+    --heading: #ebebeb;
+    --meta: #d4d4d4;
+    --divider: #424242;
+    --divider-lite: #2e2e2e;
+    --primary: #ffffff;
+    --on-primary: #000000;
+    --ai: #a770ff;
+    --ai-bg: #291e3c;
+    --ok: #21c798;
+    --ok-bg: #1a4d3e;
+    --error: #eb3838;
+    --error-bg: #521d1d;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI",
+        "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+/* 진행 표시: 서버를 기다리는 동안 위에 오렌지 선이 흐른다 */
+body.loading::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: 40%;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent), 0 0 5px var(--accent);
+  animation: progress 1.2s ease-in-out infinite;
+}
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
+
+/* 머리줄: 밝은 화면과 어두운 화면 모두 검정 */
+.topbar { background: #000; color: #fff; }
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 640px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.wide-page .topbar-inner { max-width: 720px; }
+.topbar a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.brand { color: #fff; font-size: 18px; font-weight: 700; }
+.topbar nav { display: flex; gap: 20px; }
+.topbar nav a { color: #bdbdbd; font-size: 14px; font-weight: 600; }
+.topbar nav a[aria-current="page"] { color: #fff; box-shadow: inset 0 -2px 0 var(--accent); }
+.topbar .brand:hover, .topbar nav a:hover { color: var(--accent); }
+.topbar button { min-height: 36px; background: #fff; color: #000; }
+
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+.wide-page main { max-width: 720px; }
+
+h1 { margin: 0 0 4px; font-size: 22px; line-height: 1.3; }
+h2 { margin: 0 0 12px; color: var(--heading); font-size: 20px; font-weight: 600; }
+p { margin: 8px 0; }
+.muted { color: var(--meta); font-size: 12px; font-weight: 500; }
+.lead { margin: 0; color: var(--heading); font-size: 14px; }
+
+/* 입력 */
+label { display: block; margin-bottom: 6px; color: var(--heading); font-size: 13px; font-weight: 600; }
+input, textarea, select {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px; /* 16px 보다 작으면 휴대폰에서 입력할 때 화면이 확대된다 */
+}
+textarea { min-height: 120px; margin-bottom: 4px; resize: vertical; }
+::placeholder { color: var(--meta); }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 버튼 */
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms ease-in-out, border-color 200ms ease-in-out;
+}
+button:hover:not(:disabled) { color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.secondary { background: transparent; border-color: var(--divider); color: var(--text); }
+button.wide, #book-submit, #find-submit, #login-submit { width: 100%; min-height: 52px; font-size: 16px; }
+#submit { min-width: 116px; min-height: 52px; font-size: 16px; }
+
+/* 탭: 선택한 것만 검정 알약 */
+.tabs { display: flex; gap: 8px; margin: 24px 0 12px; }
+.tabs button {
+  border-color: var(--divider);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--heading);
+}
+.tabs button[aria-selected="true"] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+
+/* 카드 */
+.card, form, .entry {
+  margin-bottom: 12px;
+  padding: 20px 16px;
+  border: 1px solid var(--divider-lite);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.row strong { font-size: 16px; font-weight: 600; }
+.card.off strong, .card.off p { color: var(--meta); }
+.card p, .entry p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* AI 안내원의 답글 */
+.reply { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--ai-bg); }
+.reply strong { color: var(--ai); font-size: 12px; }
+.reply p { margin: 4px 0 0; }
+
+/* 상태 표시 */
+.message, #status { min-height: 1.45em; margin: 12px 0 0; }
+.message.error, #status.error { padding: 8px 12px; border-radius: var(--radius-md); background: var(--error-bg); color: var(--error); }
+.message:empty, #status:empty { min-height: 0; margin: 0; padding: 0; }
+.chip {
+  padding: 2px 8px;
+  border-radius: var(--radius-md);
+  background: var(--input);
+  color: var(--meta);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chip.ok { background: var(--ok-bg); color: var(--ok); }
+
+/* 목록 */
+ul { margin: 0; padding: 0; list-style: none; }
+.entries { margin-top: 24px; }
+
+/* 예약 */
+.photos { display: flex; gap: 8px; margin: 16px 0 0; overflow-x: auto; scroll-snap-type: x mandatory; }
+.photos img {
+  flex: 0 0 88%;
+  width: 88%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  scroll-snap-align: start;
+}
+.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dates > div { min-width: 0; }
+#booked { margin: 0 0 16px; padding: 12px; border-radius: var(--radius-md); background: var(--input); }
+.code { font-size: 30px; font-weight: 700; letter-spacing: 0.08em; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0 0; }
+dt { color: var(--meta); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.loading::before { animation: none; width: 100%; }
+}
