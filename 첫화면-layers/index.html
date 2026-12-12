@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>사과마을 · 레이어 확인</title>
+<style>body{margin:0;background:#181918;color:white;font:16px system-ui}main{position:relative;aspect-ratio:3/2;max-width:135vh;margin:auto;overflow:hidden}img{position:absolute;width:100%;height:100%;inset:0}nav{text-align:center;padding:12px}label{display:inline-block;margin:5px 10px}</style>
+<main><img src="01-sky.webp" alt="노을"><img src="02-land.webp" alt="마을과 해안"><img src="03-water.webp" alt="앞바다"><img src="04-window.webp" alt="창문" style="filter:brightness(1.25)"></main><nav></nav>
+<script>document.querySelectorAll('img').forEach(img=>{let label=document.createElement('label');label.innerHTML='<input type=checkbox checked>'+img.alt;label.onchange=e=>img.hidden=!e.target.checked;document.querySelector('nav').append(label)})</script>
