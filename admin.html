@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>관리자 · 사과마을</title>
+<style>
+  /* 리멤버 디자인(remember.md)은 나중에 적용한다. 그때 바꿀 값은 여기에 모아 둔다. */
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --text: #1f1f1f;
+    --muted: #6b6b6b;
+    --line: #dddddd;
+    --primary: #1f1f1f;
+    --on-primary: #ffffff;
+    --soft: #f2f2f2;
+    --error: #c62828;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  }
+  [hidden] { display: none !important; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { margin: 0; font-size: 1.6rem; }
+  a { color: var(--muted); }
+  .muted { color: var(--muted); font-size: 0.875rem; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card.off { opacity: 0.6; }
+  label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.9rem; }
+  input {
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+  }
+  button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: var(--on-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.secondary { background: var(--soft); color: var(--text); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .tabs { display: flex; gap: 8px; margin: 20px 0 12px; }
+  .tabs button { flex: 1; background: var(--soft); color: var(--text); }
+  .tabs button[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
+  .message { min-height: 1.5em; margin: 8px 0; }
+  .message.error { color: var(--error); }
+  .card p { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .reply { padding: 8px 12px; background: var(--soft); border-radius: var(--radius); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <h1>관리자</h1>
+    <button type="button" id="logout" class="secondary" hidden>로그아웃</button>
+  </div>
+  <p><a href="index.html">← 사과마을</a></p>
+
+  <form id="login" class="card" hidden>
+    <label for="password">비밀번호</label>
+    <input type="password" id="password" autocomplete="current-password" required>
+    <button id="login-submit">로그인</button>
+  </form>
+
+  <p id="message" class="message muted" role="status">불러오는 중…</p>
+
+  <div id="panel" hidden>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-reservations" aria-selected="true">예약</button>
+      <button type="button" role="tab" id="tab-guestbook" aria-selected="false">방명록</button>
+    </div>
+    <section id="reservations"></section>
+    <section id="guestbook" hidden></section>
+  </div>
+</main>
+
+<script>
+(() => {
+  const API = 'api/admin.php';
+  const $ = (selector) => document.querySelector(selector);
+
+  // 손님이 쓴 값은 textContent 로만 넣는다
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function show(message, isError = false) {
+    $('#message').textContent = message;
+    $('#message').classList.toggle('error', isError);
+  }
+
+  async function request(data) {
+    const options = data && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    };
+    const response = await fetch(API, options);
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body) {
+      const error = new Error(body?.error || '서버에 연결할 수 없습니다.');
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  }
+
+  function showLogin(message = '', isError = false) {
+    $('#panel').hidden = true;
+    $('#logout').hidden = true;
+    $('#login').hidden = false;
+    // 로그아웃 뒤 손님 정보가 화면에 남지 않게 지운다
+    $('#reservations').replaceChildren();
+    $('#guestbook').replaceChildren();
+    show(message, isError);
+  }
+
+  // 되돌릴 수 없는 작업이라 한 번 더 묻는다
+  function confirmButton(label, question, data, done) {
+    const box = el('div', undefined, 'actions');
+    const reset = () => {
+      const first = el('button', label, 'secondary');
+      first.type = 'button';
+      first.onclick = () => {
+        const yes = el('button', '네');
+        const no = el('button', '아니요', 'secondary');
+        yes.type = no.type = 'button';
+        no.onclick = reset;
+        yes.onclick = async () => {
+          yes.disabled = no.disabled = true;
+          try {
+            await request(data);
+            await load();
+            show(done);
+          } catch (error) {
+            if (error.status === 401) return showLogin(error.message, true);
+            await load();
+            show(error.message, true);
+          }
+        };
+        box.replaceChildren(el('span', question), yes, no);
+      };
+      box.replaceChildren(first);
+    };
+    reset();
+    return box;
+  }
+
+  const phoneText = (digits) => digits.replace(/^(\d{2,3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+
+  function reservationCard(r, today) {
+    const canceled = r.status === 'canceled';
+    const past = r.check_out <= today;
+    const card = el('article', undefined, canceled || past ? 'card off' : 'card');
+    const head = el('div', undefined, 'row');
+    head.append(
+      el('strong', `${r.check_in} ~ ${r.check_out}`),
+      el('span', canceled ? '취소됨' : past ? '지난 예약' : '예약 확정', 'muted'),
+    );
+    card.append(head, el('p', `${r.name} · ${phoneText(r.phone)} · ${r.guests}명`), el('p', `예약번호 ${r.code.slice(0, 4)}-${r.code.slice(4)}`, 'muted'));
+    if (!canceled && !past) {
+      card.append(confirmButton('예약 취소', '이 예약을 취소할까요?', { action: 'cancel_reservation', id: r.id }, '예약을 취소했습니다.'));
+    }
+    return card;
+  }
+
+  function guestbookCard(entry) {
+    const card = el('article', undefined, 'card');
+    const head = el('div', undefined, 'row');
+    head.append(el('strong', entry.nickname), el('span', new Date(entry.created_at).toLocaleString('ko-KR'), 'muted'));
+    card.append(head, el('p', entry.content));
+    if (entry.reply) card.append(el('p', '사과: ' + entry.reply, 'reply'));
+    card.append(confirmButton('삭제', '이 글을 지울까요? 되돌릴 수 없어요.', { action: 'delete_guestbook', id: entry.id }, '글을 삭제했습니다.'));
+    return card;
+  }
+
+  function fill(section, items, emptyText) {
+    section.replaceChildren(...(items.length ? items : [el('p', emptyText, 'muted')]));
+  }
+
+  async function load() {
+    try {
+      const data = await request();
+      fill($('#reservations'), data.reservations.map((r) => reservationCard(r, data.today)), '예약이 없습니다.');
+      fill($('#guestbook'), data.guestbook.map(guestbookCard), '방명록에 글이 없습니다.');
+      $('#login').hidden = true;
+      $('#panel').hidden = false;
+      $('#logout').hidden = false;
+      show('');
+    } catch (error) {
+      // 처음 들어왔을 때의 401 은 오류가 아니라 로그인 전 상태다
+      showLogin(error.status === 401 ? '' : error.message, error.status !== 401);
+    }
+  }
+
+  $('#login').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('#login-submit');
+    button.disabled = true;
+    try {
+      await request({ action: 'login', password: $('#password').value });
+      $('#password').value = '';
+      await load();
+    } catch (error) {
+      show(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  $('#logout').addEventListener('click', async () => {
+    try {
+      await request({ action: 'logout' });
+      showLogin('로그아웃했습니다.');
+    } catch (error) {
+      show(error.message, true);
+    }
+  });
+
+  for (const name of ['reservations', 'guestbook']) {
+    $('#tab-' + name).addEventListener('click', () => {
+      for (const other of ['reservations', 'guestbook']) {
+        $('#tab-' + other).setAttribute('aria-selected', String(other === name));
+        $('#' + other).hidden = other !== name;
+      }
+    });
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

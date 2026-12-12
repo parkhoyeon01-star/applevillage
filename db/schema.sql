@@ -30,3 +30,9 @@ CREATE TABLE IF NOT EXISTS reservations (
     CONSTRAINT reservations_no_overlap
         EXCLUDE USING gist (daterange(check_in, check_out) WITH &&) WHERE (status = 'confirmed')
 );
+
+-- 설정. 지금은 관리자 로그인 실패 횟수만 저장한다
+CREATE TABLE IF NOT EXISTS settings (
+    key   VARCHAR(100) PRIMARY KEY,
+    value TEXT         NOT NULL
+);

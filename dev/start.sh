@@ -9,9 +9,13 @@ DATA=/opt/homebrew/var/postgresql@17
 PORT="${PORT:-8000}"
 
 [ -f .env ] || cp .env.example .env
-set -a
-. ./.env
-set +a
+# 셸 코드로 실행하지 않고 글자 그대로 읽는다. 비밀번호에 $ & 공백 등이 있어도 된다.
+while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+        ''|'#'*) ;;
+        *=*) export "$line" ;;
+    esac
+done < .env
 : "${DB_USER:=$(whoami)}"
 export DB_USER
 export LC_ALL=en_US.UTF-8 # 없으면 macOS 에서 PostgreSQL 이 켜지지 않는다
