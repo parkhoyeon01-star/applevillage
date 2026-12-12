@@ -1,0 +1,10 @@
+# 컨테이너 이미지에 넣지 않는 파일. .env 는 비밀값이 있으므로 반드시 제외한다
+.env
+.env.*
+.git
+**/.DS_Store
+**/*.md
+dev
+홍보용 이미지
+첫화면-layers/original.png
+첫화면-layers/index.html

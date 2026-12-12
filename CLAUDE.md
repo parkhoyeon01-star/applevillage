@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 첫 화면, 방명록, 숙소 예약, 관리자 화면이 구현되어 있다. 방명록·예약·관리자 화면에는 리멤버 디자인을 적용했고, cafe24 배포 준비는 했지만 배포는 아직이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
+'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 첫 화면, 방명록, 숙소 예약, 관리자 화면이 구현되어 있다. 방명록·예약·관리자 화면에는 리멤버 디자인을 적용했고, Vercel 배포 준비는 했지만 배포는 아직이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
 
 ## 먼저 읽을 문서
 
@@ -40,7 +40,7 @@ PHP 문법 검사:
 
 ## 구조
 
-PHP + PostgreSQL. 프레임워크와 외부 라이브러리가 없고, 화면마다 HTML 한 파일에 스크립트를 담고, 방명록·예약·관리자 화면의 스타일은 `style.css` 하나를 함께 쓴다. 첫 화면만 스타일을 `index.html` 안에 둔다.
+PHP + PostgreSQL (배포는 Vercel 컨테이너). 프레임워크와 외부 라이브러리가 없고, 화면마다 HTML 한 파일에 스크립트를 담고, 방명록·예약·관리자 화면의 스타일은 `style.css` 하나를 함께 쓴다. 첫 화면만 스타일을 `index.html` 안에 둔다.
 
 - 화면마다 `api/`의 PHP가 하나씩 대응한다: `guestbook`, `reserve`, `admin`. 데이터베이스 접속과 OpenRouter 호출은 서버에서만 한다.
 - 공통 함수(DB 접속, JSON 응답, 입력 읽기, 방문자 구분)는 `lib/common.php`에 있다.
@@ -48,7 +48,7 @@ PHP + PostgreSQL. 프레임워크와 외부 라이브러리가 없고, 화면마
 - 예약 날짜 겹침은 PHP가 아니라 DB의 제외 제약(`reservations_no_overlap`)이 막는다.
 - POST는 `application/json`만 받는다(다른 사이트의 폼 전송 차단). 손님이 쓴 값은 화면에 `textContent`로만 넣는다.
 - 방명록은 글을 먼저 저장한 뒤 AI를 호출한다. AI가 실패해도 글은 남는다.
-- 관리자는 PHP 세션 쿠키로 확인한다.
+- 관리자 로그인 상태는 `settings` 표에 저장하고 쿠키에는 임의의 토큰만 둔다.
 
 ## 첫 화면 구조 (`index.html`)
 
@@ -67,13 +67,14 @@ git 작성자가 설정되어 있지 않다. 사용자는 GitHub 비공개 주�
 git -c user.name="parkhoyeon01-star" -c user.email="parkhoyeon01-star@users.noreply.github.com" commit
 ```
 
-## 배포 (cafe24 AI space, 아직 하지 않음)
+## 배포 (Vercel, 아직 하지 않음)
 
 `PRD.md` 11번과 16번을 먼저 읽는다.
 
-- 루트의 `composer.json`은 지우지 않는다. 없으면 정적 사이트로 인식되어 PHP가 실행되지 않는다.
-- 루트의 `.htaccess`가 문서·스크립트·`lib/`·`db/`·숨김 파일을 막는다. 서버에서만 써야 하는 파일을 새로 만들면 규칙에 걸리는지 확인한다. 로컬 개발 서버는 `.htaccess`를 읽지 않고 `dev/router.php`를 쓴다.
-- GitHub을 연결한 뒤에는 푸시할 때마다 빌드되고, 무료 체험은 빌드 횟수에 제한이 있다.
+- `Dockerfile.vercel`이 PHP 8.3 + Apache 컨테이너를 만든다. 로컬에는 Docker가 없어 이미지를 빌드해 본 적이 없다.
+- 컨테이너에는 `.dockerignore`에 없는 파일이 모두 들어가고 웹 루트에 놓인다. 루트의 `.htaccess`가 문서·스크립트·`lib/`·`db/`·숨김 파일을 막는다. 서버에서만 써야 하는 파일을 새로 만들면 규칙에 걸리는지 확인한다. 로컬 개발 서버는 `.htaccess`를 읽지 않고 `dev/router.php`를 쓴다.
+- 서버는 수시로 새로 만들어진다. 파일이나 PHP 파일 세션에 상태를 두지 않고 DB에 둔다.
+- DB는 외부 PostgreSQL이다. 풀러를 통해 붙으므로 연결에 상태를 남기는 기능(세션 잠금, `SET`, 이름 있는 prepared statement)을 쓰지 않는다. 트랜잭션 잠금(`pg_advisory_xact_lock`)은 된다.
 
 ## 디자인
 

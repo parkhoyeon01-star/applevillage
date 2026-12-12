@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS reservations (
         EXCLUDE USING gist (daterange(check_in, check_out) WITH &&) WHERE (status = 'confirmed')
 );
 
--- 설정. 지금은 관리자 로그인 실패 횟수만 저장한다
+-- 설정. 지금은 관리자 로그인 상태와 실패 횟수를 저장한다
 CREATE TABLE IF NOT EXISTS settings (
     key   VARCHAR(100) PRIMARY KEY,
     value TEXT         NOT NULL

@@ -13,6 +13,7 @@ const IDLE_SECONDS = 1800;       // 30분 동안 쓰지 않으면 다시 로그�
 const FAIL_WINDOW_SECONDS = 600; // 이 시간 안에
 const MAX_FAILS_PER_VISITOR = 5; // 한 사람이 이만큼
 const MAX_FAILS_TOTAL = 50;      // 또는 모두 합쳐 이만큼 틀리면 잠시 막는다
+const COOKIE_NAME = 'applevillage_admin';
 
 function adminPassword(): string
 {
@@ -29,25 +30,54 @@ function passwordStamp(): string
     return hash_hmac('sha256', adminPassword(), 'admin-session');
 }
 
-function startSession(): void
+// 로그인 상태는 settings 표에 "만료 시각:비밀번호 표식" 으로 저장한다.
+// 서버가 여러 개이거나 새로 만들어져도 유지되고, 로그아웃하면 바로 무효가 된다.
+// 표에는 쿠키 값을 그대로 두지 않고 해시만 둔다.
+function sessionKey(string $token): string
 {
-    $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-    ini_set('session.use_strict_mode', '1');
-    ini_set('session.gc_maxlifetime', (string) IDLE_SECONDS);
-    session_name('applevillage_admin');
-    session_set_cookie_params(['path' => '/', 'httponly' => true, 'samesite' => 'Strict', 'secure' => $https]);
-    session_start();
+    return 'session:' . hash('sha256', $token);
 }
 
-function isLoggedIn(): bool
+function sendCookie(string $token, int $expires): void
 {
-    $admin = $_SESSION['admin'] ?? null;
-    if (!is_array($admin) || time() - $admin['at'] > IDLE_SECONDS || !hash_equals(passwordStamp(), $admin['stamp'])) {
-        unset($_SESSION['admin']);
+    $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    setcookie(COOKIE_NAME, $token, ['expires' => $expires, 'path' => '/', 'httponly' => true, 'samesite' => 'Strict', 'secure' => $https]);
+}
+
+function cookieToken(): string
+{
+    $token = $_COOKIE[COOKIE_NAME] ?? '';
+    return is_string($token) && preg_match('/^[0-9a-f]{64}$/', $token) ? $token : '';
+}
+
+function saveSession(PDO $pdo, string $token): void
+{
+    $save = $pdo->prepare('INSERT INTO settings (key, value) VALUES (?, ?)
+                           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value');
+    $save->execute([sessionKey($token), (time() + IDLE_SECONDS) . ':' . passwordStamp()]);
+    sendCookie($token, time() + IDLE_SECONDS);
+}
+
+function isLoggedIn(PDO $pdo): bool
+{
+    $token = cookieToken();
+    if ($token === '') {
         return false;
     }
-    $_SESSION['admin']['at'] = time();
+    $select = $pdo->prepare('SELECT value FROM settings WHERE key = ?');
+    $select->execute([sessionKey($token)]);
+    [$expires, $stamp] = explode(':', (string) ($select->fetchColumn() ?: '0:')) + [0, ''];
+    if ((int) $expires < time() || !hash_equals(passwordStamp(), $stamp)) {
+        return false;
+    }
+    saveSession($pdo, $token); // 쓰는 동안에는 만료를 뒤로 미룬다
     return true;
+}
+
+function logout(PDO $pdo): void
+{
+    $pdo->prepare('DELETE FROM settings WHERE key = ?')->execute([sessionKey(cookieToken())]);
+    sendCookie('', 1);
 }
 
 // settings 표에 "실패 횟수:처음 실패한 시각" 으로 저장한다
@@ -86,8 +116,9 @@ function login(PDO $pdo, array $data): never
 
     $pdo->prepare('DELETE FROM settings WHERE key = ?')->execute([$visitorKey]);
     $pdo->commit();
-    session_regenerate_id(true);
-    $_SESSION['admin'] = ['at' => time(), 'stamp' => passwordStamp()];
+    // 만료된 로그인 기록을 치우고 새로 만든다
+    $pdo->prepare("DELETE FROM settings WHERE key LIKE 'session:%' AND split_part(value, ':', 1)::bigint < ?")->execute([time()]);
+    saveSession($pdo, bin2hex(random_bytes(32)));
     respond(200, ['ok' => true]);
 }
 
@@ -125,19 +156,16 @@ try {
     $action = $data['action'] ?? null;
 
     adminPassword(); // 설정되지 않았으면 여기서 끝낸다
-    startSession();
-
-    if ($action === 'logout') {
-        $_SESSION = [];
-        session_destroy();
-        respond(200, ['ok' => true]);
-    }
-    if ($action !== 'login' && !isLoggedIn()) {
-        respond(401, ['error' => '로그인해 주세요.']);
-    }
-
     $pdo = db();
     ensureSchema($pdo, 'settings');
+
+    if ($action === 'logout') {
+        logout($pdo);
+        respond(200, ['ok' => true]);
+    }
+    if ($action !== 'login' && !isLoggedIn($pdo)) {
+        respond(401, ['error' => '로그인해 주세요.']);
+    }
 
     if ($method === 'GET') {
         respond(200, lists($pdo));

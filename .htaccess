@@ -1,4 +1,4 @@
-# cafe24 AI space(Apache)에서 저장소 안의 비공개 파일이 주소로 열리지 않게 한다.
+# Apache 를 쓰는 서버(버셀 컨테이너, cafe24)에서 저장소 안의 비공개 파일이 주소로 열리지 않게 한다.
 # PHP 가 lib/ 와 db/ 를 읽는 것은 파일로 직접 읽는 것이라 영향이 없다.
 Options -Indexes
 
@@ -14,4 +14,5 @@ Options -Indexes
     # 문서, 스크립트, 설정 파일
     RewriteRule \.(md|sql|sh)$ - [R=404,NC,L]
     RewriteRule ^composer\.(json|lock)$ - [R=404,NC,L]
+    RewriteRule ^(Dockerfile|Containerfile)(\.vercel)?$ - [R=404,NC,L]
 </IfModule>
