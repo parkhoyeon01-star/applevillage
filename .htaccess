@@ -1,0 +1,17 @@
+# cafe24 AI space(Apache)에서 저장소 안의 비공개 파일이 주소로 열리지 않게 한다.
+# PHP 가 lib/ 와 db/ 를 읽는 것은 파일로 직접 읽는 것이라 영향이 없다.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # 숨김 파일과 폴더 (.git, .env 등). 인증서 발급용 .well-known 은 둔다
+    RewriteRule (^|/)\.(?!well-known/) - [R=404,L]
+
+    # 서버 안에서만 쓰는 폴더
+    RewriteRule ^(lib|db|dev|vendor)(/|$) - [R=404,NC,L]
+
+    # 문서, 스크립트, 설정 파일
+    RewriteRule \.(md|sql|sh)$ - [R=404,NC,L]
+    RewriteRule ^composer\.(json|lock)$ - [R=404,NC,L]
+</IfModule>

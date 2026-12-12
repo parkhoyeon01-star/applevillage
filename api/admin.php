@@ -16,7 +16,7 @@ const MAX_FAILS_TOTAL = 50;      // 또는 모두 합쳐 이만큼 틀리면 잠
 
 function adminPassword(): string
 {
-    $password = (string) getenv('admin_password');
+    $password = env('admin_password', 'ADMIN_PASSWORD'); // 대문자만 되는 설정 화면 대비
     if (mb_strlen($password) < MIN_PASSWORD_LENGTH) {
         respond(503, ['error' => '관리자 비밀번호가 설정되지 않았습니다. 환경변수 admin_password 를 ' . MIN_PASSWORD_LENGTH . '자 이상으로 설정해 주세요.']);
     }

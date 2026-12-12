@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 function jsonHeaders(): void
 {
+    // 경고 문구가 응답에 섞여 서버 경로가 드러나거나 JSON 이 깨지지 않게 한다
+    ini_set('display_errors', '0');
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
@@ -16,15 +18,34 @@ function respond(int $status, array $body): never
     exit;
 }
 
+// 앞의 이름부터 찾아 처음으로 값이 있는 환경변수를 돌려준다
+function env(string ...$names): string
+{
+    foreach ($names as $name) {
+        $value = (string) getenv($name);
+        if ($value !== '') {
+            return $value;
+        }
+    }
+    return '';
+}
+
+// DB_* 가 기본이고, 호스팅이 PostgreSQL 표준 이름(PG*)으로 넣어 주는 경우도 받는다
 function db(): PDO
 {
-    foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER'] as $name) {
-        if ((string) getenv($name) === '') {
+    $settings = [
+        'DB_HOST' => env('DB_HOST', 'PGHOST'),
+        'DB_PORT' => env('DB_PORT', 'PGPORT') ?: '5432',
+        'DB_NAME' => env('DB_NAME', 'PGDATABASE'),
+        'DB_USER' => env('DB_USER', 'PGUSER'),
+    ];
+    foreach ($settings as $name => $value) {
+        if ($value === '') {
             throw new RuntimeException("환경변수 $name 가 없습니다");
         }
     }
-    $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', getenv('DB_HOST'), getenv('DB_PORT'), getenv('DB_NAME'));
-    return new PDO($dsn, getenv('DB_USER'), (string) getenv('DB_PASSWORD'), [
+    $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', $settings['DB_HOST'], $settings['DB_PORT'], $settings['DB_NAME']);
+    return new PDO($dsn, $settings['DB_USER'], env('DB_PASSWORD', 'PGPASSWORD'), [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_TIMEOUT => 5,

@@ -10,12 +10,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 첫 화면, 방명록, 숙소 예약, 관리자 화면이 구현되어 있다. 리멤버 디자인 적용과 cafe24 배포는 아직이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
+'사과마을'은 연습용으로 만드는 가상의 마을 사이트다. 2026-12-12 기준으로 첫 화면, 방명록, 숙소 예약, 관리자 화면이 구현되어 있다. 방명록·예약·관리자 화면에는 리멤버 디자인을 적용했고, cafe24 배포 준비는 했지만 배포는 아직이다. 저장소는 https://github.com/parkhoyeon01-star/applevillage.git 이다.
 
 ## 먼저 읽을 문서
 
 - `PRD.md`: 요구사항과 구현 상태의 기준. `(제안)`·`(임시값)`과 '확인할 것'은 사용자가 확정하지 않은 내용이다.
-- `remember.md`: 적용할 '리멤버' 디자인. 사용자가 적용을 요청할 때 쓴다.
+- `remember.md`: '리멤버' 디자인 원본. `style.css`가 이것을 따른다.
 - `첫화면-layers/CLAUDE.md`: 첫 화면 레이어의 처음 지침. 지금 동작과 다른 부분은 `PRD.md` 5.0이 우선한다. 같은 폴더의 `index.html`은 레이어 확인용이며 홈페이지 코드가 아니다.
 
 ## 명령
@@ -40,7 +40,7 @@ PHP 문법 검사:
 
 ## 구조
 
-PHP + PostgreSQL. 프레임워크와 외부 라이브러리가 없고, 화면은 HTML 한 파일에 CSS와 스크립트를 담는다.
+PHP + PostgreSQL. 프레임워크와 외부 라이브러리가 없고, 화면마다 HTML 한 파일에 스크립트를 담고, 방명록·예약·관리자 화면의 스타일은 `style.css` 하나를 함께 쓴다. 첫 화면만 스타일을 `index.html` 안에 둔다.
 
 - 화면마다 `api/`의 PHP가 하나씩 대응한다: `guestbook`, `reserve`, `admin`. 데이터베이스 접속과 OpenRouter 호출은 서버에서만 한다.
 - 공통 함수(DB 접속, JSON 응답, 입력 읽기, 방문자 구분)는 `lib/common.php`에 있다.
@@ -69,8 +69,12 @@ git -c user.name="parkhoyeon01-star" -c user.email="parkhoyeon01-star@users.nore
 
 ## 배포 (cafe24 AI space, 아직 하지 않음)
 
-`PRD.md` 11번과 16번을 먼저 읽는다. 루트의 `composer.json`은 지우지 않는다. 없으면 정적 사이트로 인식되어 PHP가 실행되지 않는다.
+`PRD.md` 11번과 16번을 먼저 읽는다.
 
-## 디자인 적용 시
+- 루트의 `composer.json`은 지우지 않는다. 없으면 정적 사이트로 인식되어 PHP가 실행되지 않는다.
+- 루트의 `.htaccess`가 문서·스크립트·`lib/`·`db/`·숨김 파일을 막는다. 서버에서만 써야 하는 파일을 새로 만들면 규칙에 걸리는지 확인한다. 로컬 개발 서버는 `.htaccess`를 읽지 않고 `dev/router.php`를 쓴다.
+- GitHub을 연결한 뒤에는 푸시할 때마다 빌드되고, 무료 체험은 빌드 횟수에 제한이 있다.
 
-`remember.md`는 색·서체·간격 토큰(상단 frontmatter)과 사용 원칙(`Do's and Don'ts`)으로 되어 있다. 무채색 바탕에 오렌지는 강조에만 쓰고 버튼 기본 채움은 검정이다. 가져올 것은 시각 언어뿐이며, 리멤버의 채용 서비스 문구나 흐름은 옮기지 않는다. 바꿀 색은 각 HTML의 `:root`에 있다.
+## 디자인
+
+`remember.md`는 색·서체·간격 토큰(상단 frontmatter)과 사용 원칙(`Do's and Don'ts`)으로 되어 있다. 무채색 바탕에 오렌지는 강조에만 쓰고 버튼 기본 채움은 검정이다. 가져올 것은 시각 언어뿐이며, 리멤버의 채용 서비스 문구나 흐름은 옮기지 않는다. 색과 모서리 값은 `style.css`의 `:root`에 있고, 어두운 화면 값은 그 아래 `prefers-color-scheme` 블록에 있다. 첫 화면의 명조체는 사용자가 고른 것이라 그대로 둔다.
